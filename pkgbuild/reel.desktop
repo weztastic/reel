@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Reel
+Comment=Play a random video from your Plex library
+Comment[da]=Afspil en tilfældig video fra dit Plex-bibliotek
+Comment[de]=Ein zufälliges Video aus deiner Plex-Mediathek abspielen
+Comment[es]=Reproduce un vídeo al azar de tu biblioteca de Plex
+Comment[fr]=Lire une vidéo au hasard de votre bibliothèque Plex
+Comment[nl]=Speel een willekeurige video uit je Plex-bibliotheek af
+Exec=reel
+Icon=reel
+Terminal=false
+Categories=AudioVideo;Video;Player;
+StartupWMClass=reel
