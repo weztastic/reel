@@ -32,6 +32,15 @@ ApplicationWindow {
         if (player.seekable)
             player.position = Math.max(0, Math.min(player.duration, player.position + ms))
     }
+    // 1:05:09 or 4:07, with the language's digits.
+    function clock(ms) {
+        const total = Math.max(0, Math.floor(ms / 1000))
+        const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, sec = total % 60
+        const locale = translator.language, l = Qt.locale()
+        const num = n => n.toLocaleString(l, 'f', 0)
+        const pad = n => (n < 10 ? num(0) : "") + num(n)
+        return h > 0 ? num(h) + ":" + pad(m) + ":" + pad(sec) : num(m) + ":" + pad(sec)
+    }
     function closeOverlays() {
         if (win.helpVisible)
             win.helpVisible = false
@@ -64,14 +73,26 @@ ApplicationWindow {
         source: backend.state === "playing" ? backend.source : ""
         videoOutput: video
         audioOutput: AudioOutput { id: audio }
-        onSourceChanged: if (source.toString() !== "") play()
-        onMediaStatusChanged: {
-            if (mediaStatus === MediaPlayer.EndOfMedia)
-                backend.next()
+
+        // True once frames are actually moving. Network streams often never
+        // report BufferedMedia, so the position is what says it's playing.
+        property bool started: false
+        readonly property bool waiting: !started || mediaStatus === MediaPlayer.StalledMedia
+
+        onSourceChanged: {
+            started = false
+            if (source.toString() !== "")
+                play()
         }
-        onPlaybackStateChanged: {
-            if (playbackState === MediaPlayer.PlayingState)
+        onPositionChanged: {
+            if (!started && player.position > 0) {
+                started = true
                 backend.playbackStarted()
+            }
+        }
+        onMediaStatusChanged: {
+            if (player.mediaStatus === MediaPlayer.EndOfMedia)
+                backend.next()
         }
         onErrorOccurred: (error, errorString) => backend.playbackFailed(errorString)
     }
@@ -110,6 +131,8 @@ ApplicationWindow {
             height: nowPlaying.implicitHeight + 64
             visible: backend.state === "playing" && !win.settingsOpen
             opacity: content.chrome || player.playbackState !== MediaPlayer.PlayingState ? 1 : 0
+            // Hidden controls don't catch clicks.
+            enabled: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 250 } }
             gradient: Gradient {
                 GradientStop { position: 0; color: "transparent" }
@@ -139,12 +162,35 @@ ApplicationWindow {
                     font.pixelSize: 16
                     elide: Text.ElideRight
                 }
-                ProgressBar {
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 8
-                    from: 0
-                    to: Math.max(1, player.duration)
-                    value: player.position
+                    Layout.topMargin: 4
+                    spacing: 12
+
+                    // Drag or click to seek; it follows playback otherwise.
+                    Slider {
+                        id: seekBar
+                        objectName: "seekBar"
+                        Layout.fillWidth: true
+                        from: 0
+                        to: Math.max(1, player.duration)
+                        enabled: player.seekable
+                        focusPolicy: Qt.NoFocus
+                        Binding on value {
+                            when: !seekBar.pressed
+                            value: player.position
+                            restoreMode: Binding.RestoreNone
+                        }
+                        onMoved: player.position = value
+                        // Keep the controls up while the pointer is on them.
+                        onPressedChanged: { content.chrome = true; chromeTimer.restart() }
+                    }
+                    Label {
+                        text: win.clock(seekBar.pressed ? seekBar.value : player.position) + " / " + win.clock(player.duration)
+                        opacity: 0.75
+                        font.pixelSize: 13
+                        font.features: { "tnum": 1 }
+                    }
                 }
                 Label {
                     text: player.playbackState === MediaPlayer.PausedState
@@ -158,12 +204,13 @@ ApplicationWindow {
 
         // Loading and errors sit in the middle of whatever is showing.
         ColumnLayout {
+            objectName: "status"
             anchors.centerIn: parent
             width: Math.min(parent.width - 64, 560)
             spacing: 16
             visible: !win.settingsOpen && (backend.state === "loading" || backend.state === "error"
-                     || (backend.state === "playing" && player.mediaStatus !== MediaPlayer.BufferedMedia
-                         && player.mediaStatus !== MediaPlayer.EndOfMedia && player.playbackState !== MediaPlayer.PausedState))
+                     || (backend.state === "playing" && player.waiting
+                         && player.playbackState !== MediaPlayer.PausedState))
 
             BusyIndicator {
                 Layout.alignment: Qt.AlignHCenter
