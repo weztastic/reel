@@ -1,9 +1,12 @@
-pkgname=reel
+pkgname=wes-reel
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Plays a random video from your Plex library'
 arch=('x86_64' 'aarch64')
 license=('MIT')
+# The AUR has an unrelated 'reel'; yay would replace this app with it.
+conflicts=('reel')
+options=('!debug')
 depends=('qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-multimedia-ffmpeg' 'qt6-wayland')
 makedepends=('gcc' 'make')
 source=()
